@@ -73,6 +73,9 @@ public static class RegistrationsEndpoints
             if (ev is null) return Results.NotFound();
             if (!ev.IsRegistrationOpen)
                 return Results.BadRequest(new { message = "Registration for this event is closed." });
+            // An event stays open for its whole day (Amsterdam time); after that nobody can sign up.
+            if (ev.Date < TodayInAmsterdam())
+                return Results.BadRequest(new { message = "This event has already taken place." });
 
             var existing = ev.Registrations.FirstOrDefault(r => r.Email == email);
             if (existing is not null && existing.Status != RegistrationStatus.Cancelled)
@@ -311,7 +314,10 @@ public static class RegistrationsEndpoints
     private static bool CanCancel(Registration r) =>
         r.Status is not (RegistrationStatus.Cancelled or RegistrationStatus.Rejected)
         && r.Event is { } ev
-        && ev.Date >= DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, EventTimeZone.Amsterdam));
+        && ev.Date >= TodayInAmsterdam();
+
+    private static DateOnly TodayInAmsterdam() =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, EventTimeZone.Amsterdam));
 
     private static ManagedRegistrationDto ToManagedDto(Registration r)
     {

@@ -38,14 +38,18 @@
           </section>
         }
 
-        @if (!ev.isRegistrationOpen) {
+        @if (isPast()) {
+          <p class="detail-spots">
+            <strong class="closed">{{ 'events.eventEnded' | transloco }}</strong>
+          </p>
+        } @else if (!ev.isRegistrationOpen) {
           <p class="detail-spots">
             <strong class="closed">{{ 'events.registrationClosed' | transloco }}</strong>
           </p>
         }
       </div>
 
-      @if (ev.isRegistrationOpen) {
+      @if (ev.isRegistrationOpen && !isPast()) {
         <div class="detail-form card card-form">
           @if (result() === null) {
             <h2>{{ (ev.requiresApproval ? 'events.form.requestTitle' : ev.spotsLeft > 0 ? 'events.form.title' : 'events.form.waitlistTitle') | transloco }}</h2>

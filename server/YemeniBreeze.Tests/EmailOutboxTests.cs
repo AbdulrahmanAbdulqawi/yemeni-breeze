@@ -232,7 +232,16 @@ public class EmailOutboxTests(EmailApiFactory factory) : IClassFixture<EmailApiF
     public async Task Past_events_cannot_be_cancelled()
     {
         var ev = await CreateEventAsync(capacity: 10, date: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-3));
-        await RegisterAsync(ev.Slug, "too-late@mail.test");
+        // Registering for a past event is refused now, so put the (older) registration in directly.
+        await WithDbAsync(async db =>
+        {
+            db.Registrations.Add(new Registration
+            {
+                EventId = ev.Id, FullName = "Mail Person", Email = "too-late@mail.test",
+                Status = RegistrationStatus.Confirmed
+            });
+            return await db.SaveChangesAsync();
+        });
         var token = await WithDbAsync(async db =>
             (await db.Registrations.SingleAsync(r => r.Email == "too-late@mail.test")).ManageToken!.Value);
 
