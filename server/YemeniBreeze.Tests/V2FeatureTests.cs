@@ -39,7 +39,7 @@ public class V2FeatureTests : IClassFixture<ApiFactory>
         {
             Slug = $"v2-event-{Guid.NewGuid():N}",
             TitleEn = "V2 Event",
-            Date = new DateOnly(2026, 12, 1),
+            Date = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30),
             Capacity = capacity,
             Status = EventStatus.Published,
             IsRegistrationOpen = true

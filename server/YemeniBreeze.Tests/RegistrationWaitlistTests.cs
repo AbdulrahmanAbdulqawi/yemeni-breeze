@@ -49,7 +49,7 @@ public class RegistrationWaitlistTests : IClassFixture<ApiFactory>
         _client = factory.CreateClient();
     }
 
-    private async Task<string> CreateEventAsync(int capacity)
+    private async Task<string> CreateEventAsync(int capacity, DateOnly? date = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -58,7 +58,7 @@ public class RegistrationWaitlistTests : IClassFixture<ApiFactory>
         {
             Slug = slug,
             TitleEn = "Test Event",
-            Date = new DateOnly(2026, 12, 1),
+            Date = date ?? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30),
             Capacity = capacity,
             Status = EventStatus.Published,
             IsRegistrationOpen = true
@@ -124,6 +124,33 @@ public class RegistrationWaitlistTests : IClassFixture<ApiFactory>
         var response = await _client.PostAsJsonAsync($"/api/events/{slug}/register", Registration("late@test.nl"));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Rejects_When_Event_Day_Is_Over()
+    {
+        // Registration is still switched on, but the event was days ago.
+        var slug = await CreateEventAsync(capacity: 10, date: DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2));
+
+        var response = await _client.PostAsJsonAsync($"/api/events/{slug}/register", Registration("over@test.nl"));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.False(await db.Registrations.AnyAsync(r => r.Email == "over@test.nl" && r.Event!.Slug == slug));
+        Assert.False(await db.OutgoingEmails.AnyAsync(o => o.Registration!.Event!.Slug == slug));
+    }
+
+    [Fact]
+    public async Task Accepts_On_The_Event_Day_Itself()
+    {
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow,
+            YemeniBreeze.Api.Features.Email.EventTimeZone.Amsterdam));
+        var slug = await CreateEventAsync(capacity: 10, date: today);
+
+        var response = await _client.PostAsJsonAsync($"/api/events/{slug}/register", Registration("today@test.nl"));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
 
     [Theory]

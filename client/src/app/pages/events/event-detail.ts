@@ -7,6 +7,7 @@ import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { combineLatest, map, switchMap } from 'rxjs';
 import { ApiService } from '../../core/api.service';
+import { isPastEvent } from '../../core/event-time';
 import { LanguageService } from '../../core/language.service';
 import { originalUrl } from '../../core/media-url';
 import { GalleryItemDto, RegistrationStatus } from '../../core/models';
@@ -40,6 +41,12 @@ export class EventDetail {
     toObservable(this.slug).pipe(switchMap(slug => this.api.getEvent(slug))),
     { initialValue: null }
   );
+
+  /** Once the event's day is over (Amsterdam time) visitors see that it has ended instead of the form. */
+  readonly isPast = computed(() => {
+    const ev = this.event();
+    return !!ev && isPastEvent(ev);
+  });
 
   /** "What to expect" items in the visitor's language (falls back to English), one per line. */
   readonly whatToExpect = computed(() => {
